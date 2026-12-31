@@ -1,108 +1,79 @@
-# vaultphrases
+# sixwords
 
-Deterministic passphrase derivation tool for secure vault management.
+Prints a strong, random passphrase.
 
-## Overview
-
-`vaultphrases` generates deterministic, human-friendly passphrases from a single root phrase using Argon2id and HMAC-SHA256. Perfect for managing a HOT (daily) and COLD (offline) password vaults.
-
-## Requirements
-
-- Python 3.7 or higher
-- [uv](https://docs.astral.sh/uv/) (Python package manager)
-- A root phrase generated independently (12+ Diceware words recommended)
-
-## Installation
-
-Install from source using [uv](https://docs.astral.sh/uv/):
-
-```bash
-# Clone the repository
-git clone https://github.com/n-deshpande/vaultphrases.git
-cd vaultphrases
-
-# Install with uv (recommended)
-uv pip install .
-
-# Or install in editable mode for development
-uv pip install -e .
+```
+$ sixwords
+pebble unwired jaybird crisply oxidant tutor
 ```
 
-If you don't have uv installed, see the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+Use it for the few passwords you can't keep in a password manager, such as the
+one that opens it. Let the password manager generate the rest.
 
-## Setup
+## Run it
 
-Before using vaultphrases, download a wordlist:
+With [uv](https://docs.astral.sh/uv/):
 
-```bash
-# Download EFF Short Wordlist (recommended - 1,296 words)
-curl -O https://www.eff.org/files/2016/09/08/eff_short_wordlist_1.txt
-
-# Or EFF Large Wordlist (7,776 words)
-curl -O https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+```
+uvx --from git+https://github.com/n-deshpande/sixwords sixwords
 ```
 
-Store the wordlist in a secure location (e.g., `~/.config/vaultphrases/` or your home directory).
+Or with only Python 3.10+, from a clone of this repository:
 
-### Wordlist Verification
-
-When you load a wordlist, vaultphrases displays its SHA256 fingerprint. Verify it matches these known values:
-
-**EFF Short Wordlist (eff_short_wordlist_1.txt)**
-- Words: 1,296
-- File SHA256: `8f5ca830b8bffb6fe39c9736c024a00a6a6411adb3f83a9be8bfeeb6e067ae69`
-- vaultphrases fingerprint: `8f5ca8...067ae69`
-
-**EFF Large Wordlist (eff_large_wordlist.txt)**
-- Words: 7,776
-- File SHA256: `addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e`
-- vaultphrases fingerprint: `addd35...6b903e`
-
-If the fingerprint doesn't match, your wordlist may be corrupted or modified.
-
-## Quick Start
-
-```bash
-# Verify installation
-vaultphrases --version
-
-# Derive HOT and COLD phrases (you'll be prompted for your root phrase)
-vaultphrases --reveal --wordlist eff_short_wordlist_1.txt
-
-# Derive custom labeled secret
-vaultphrases --label "ssh" --words 8 --wordlist eff_short_wordlist_1.txt
-
-# Test with fast parameters (for testing only - INSECURE!)
-vaultphrases --test --reveal --wordlist eff_short_wordlist_1.txt
+```
+cd src && python3 -m sixwords
 ```
 
-## Complete Setup Example
+Write the words on paper and keep the paper somewhere safe. Then close the
+terminal window, because the words stay in its scrollback. Don't use the example
+above, and don't paste your passphrase into a chat.
 
-```bash
-# 1. Clone and install
-git clone https://github.com/n-deshpande/vaultphrases.git
-cd vaultphrases
-uv pip install .
+## How it works
 
-# 2. Download wordlist
-mkdir -p ~/.config/vaultphrases
-curl -o ~/.config/vaultphrases/eff_short_wordlist_1.txt \
-  https://www.eff.org/files/2016/09/08/eff_short_wordlist_1.txt
+It picks six words from the
+[EFF large wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases)
+using Python's `secrets` module, which draws on your operating system's secure
+random generator. There are 7,776 words, so six of them give about 77 bits of
+entropy. EFF recommends six words from this list for most uses.
 
-# 3. Generate your vault passphrases
-vaultphrases --reveal --wordlist ~/.config/vaultphrases/eff_short_wordlist_1.txt
+It has no dependencies, never connects to the network, and saves nothing. The
+code is one short file: [`src/sixwords/__init__.py`](src/sixwords/__init__.py).
 
-# 4. Set up your vaults with the generated HOT and COLD phrases
+## NIST guidance
+
+[NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) sets rules
+for services that accept passwords, not for generators, and it doesn't endorse
+any wordlist. These passphrases fit what it asks for:
+
+- **Length:** it requires at least 15 characters when a password is the only
+  factor, and says services should accept at least 64. Every result here is
+  between 23 and 59.
+- **No forced symbols or digits:** it tells services not to require them.
+- **No scheduled changes:** change the passphrase if it may have been exposed,
+  not on a timer.
+
+Some services ignore this guidance and demand a digit or symbol. Adding `1!` to
+the end doesn't weaken the passphrase.
+
+## AI agents
+
+Language models are
+[bad at making up passwords](https://www.schneier.com/blog/archives/2026/02/llms-generate-predictable-passwords.html),
+and anything they see may end up in a log. `sixwords` therefore refuses to print
+unless it is writing to a terminal. This catches accidents, but can't stop an
+agent that controls a real terminal. [`SKILL.md`](SKILL.md) tells agents how to
+help someone without seeing their passphrase.
+
+To pipe the output on purpose, use `sixwords --pipe`.
+
+## Tests
+
 ```
-
-## Security
-
-- Offline-only operation
-- No telemetry or network access
-- Argon2id key derivation
-- Deterministic and reproducible
-- Memory clearing best-effort
+PYTHONPATH=src python3 -m unittest discover tests
+```
 
 ## License
 
-MIT
+The code is [MIT](LICENSE). The wordlist is by the Electronic Frontier
+Foundation, unmodified, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
